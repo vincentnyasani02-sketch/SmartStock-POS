@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "description": "SmartStock POS - inventory, sales, reports, and M-Pesa management",
   "homepage": ".",
-  "license": "MIT",
   "author": "Vincent Nyasani",
   "scripts": {
     "build": "vite build",

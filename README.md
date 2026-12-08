@@ -178,3 +178,31 @@ npm run build
 
 - M-Pesa STK Push requires valid Safaricom Daraja sandbox credentials and a public HTTPS callback URL (such as Ngrok) for live phone prompts.
 - SQLite is configured for local development; switch `DATABASES` in `backend/config/settings.py` to PostgreSQL for multi-terminal production deployment.
+
+---
+
+## Frontend Folder Structure
+
+```text
+src/
+├── app/                 # Application setup, routes, and sidebar navigation
+├── features/            # SmartStock screens grouped by business feature
+│   ├── auth/            # Login and registration
+│   ├── dashboard/       # Business overview
+│   ├── pos/             # Point-of-sale checkout
+│   ├── inventory/       # Products and categories
+│   ├── sales/           # Sales history
+│   ├── payments/        # M-Pesa transactions
+│   ├── customers/       # Customer management
+│   ├── reports/         # Analytics and reports
+│   ├── users/           # Account administration
+│   ├── settings/        # Store settings
+│   └── session/         # Logout
+├── layouts/             # Header, sidebar, footer, and page layout
+├── shared/              # Reusable UI components
+├── services/            # Axios API and authentication helpers
+├── store/               # Redux application state
+├── scss/                # Global styles
+├── assets/              # Images and static brand assets
+└── views/authentication # Password and account recovery pages
+```

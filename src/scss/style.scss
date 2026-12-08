@@ -65,3 +65,24 @@ body {
     --cui-footer-bg: var(--cui-body-bg);
   }
 }
+
+@media print {
+  .sidebar,
+  .header,
+  .footer,
+  .btn,
+  .modal-header .btn-close,
+  .modal-footer {
+    display: none !important;
+  }
+
+  .wrapper {
+    padding-inline: 0 !important;
+  }
+
+  body,
+  .modal-content {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}
