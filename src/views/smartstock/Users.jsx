@@ -1,0 +1,239 @@
+import { useEffect, useState } from 'react'
+import { useSelector } from 'react-redux'
+import {
+  CAlert,
+  CBadge,
+  CButton,
+  CCard,
+  CCardBody,
+  CCardHeader,
+  CCol,
+  CForm,
+  CFormCheck,
+  CFormInput,
+  CFormLabel,
+  CFormSelect,
+  CModal,
+  CModalBody,
+  CModalFooter,
+  CModalHeader,
+  CModalTitle,
+  CRow,
+  CSpinner,
+  CTable,
+  CTableBody,
+  CTableDataCell,
+  CTableHead,
+  CTableHeaderCell,
+  CTableRow,
+} from '@coreui/react'
+import api, { getApiError } from '../../services/api'
+
+const EMPTY_USER = {
+  username: '',
+  email: '',
+  first_name: '',
+  last_name: '',
+  phone: '',
+  role: 'CASHIER',
+  password: '',
+  is_active: true,
+}
+
+const Users = () => {
+  const currentUser = useSelector((state) => state.user)
+  const isAdmin = currentUser?.role === 'ADMIN' || currentUser?.is_staff
+
+  const [users, setUsers] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [form, setForm] = useState(EMPTY_USER)
+  const [deleteTarget, setDeleteTarget] = useState(null)
+
+  const loadUsers = async () => {
+    setLoading(true)
+    try {
+      const { data } = await api.get('/accounts/users/')
+      setUsers(Array.isArray(data) ? data : data.results || [])
+    } catch (err) {
+      setError(getApiError(err))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (isAdmin) loadUsers()
+    else setLoading(false)
+  }, [isAdmin])
+
+  if (!isAdmin) {
+    return <CAlert color="danger">Administrator access is required to manage users.</CAlert>
+  }
+
+  const openModal = (u = null) => {
+    setEditing(u)
+    setForm(
+      u
+        ? {
+            username: u.username,
+            email: u.email || '',
+            first_name: u.first_name || '',
+            last_name: u.last_name || '',
+            phone: u.phone || '',
+            role: u.role || 'CASHIER',
+            password: '',
+            is_active: u.is_active,
+          }
+        : EMPTY_USER,
+    )
+    setModalOpen(true)
+  }
+
+  const handleSave = async (e) => {
+    e.preventDefault()
+    setError('')
+    try {
+      const payload = { ...form }
+      if (editing && !payload.password) delete payload.password
+      if (editing) {
+        await api.put(`/accounts/users/${editing.id}/`, payload)
+        setNotice(`Updated user ${form.username}.`)
+      } else {
+        await api.post('/accounts/users/', payload)
+        setNotice(`Created user ${form.username}.`)
+      }
+      setModalOpen(false)
+      loadUsers()
+    } catch (err) {
+      setError(getApiError(err))
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return
+    try {
+      await api.delete(`/accounts/users/${deleteTarget.id}/`)
+      setNotice(`Deleted user ${deleteTarget.username}.`)
+      setDeleteTarget(null)
+      loadUsers()
+    } catch (err) {
+      setError(getApiError(err))
+      setDeleteTarget(null)
+    }
+  }
+
+  return (
+    <>
+      <div className="d-flex justify-content-between align-items-center mb-4">
+        <h2 className="mb-0">User Management</h2>
+        <CButton color="primary" onClick={() => openModal()}>+ Add User</CButton>
+      </div>
+
+      {error && <CAlert color="danger" dismissible onClose={() => setError('')}>{error}</CAlert>}
+      {notice && <CAlert color="success" dismissible onClose={() => setNotice('')}>{notice}</CAlert>}
+
+      <CCard>
+        <CCardHeader className="fw-semibold">Staff Accounts</CCardHeader>
+        <CCardBody>
+          {loading ? <CSpinner color="primary" /> : (
+            <CTable hover responsive align="middle">
+              <CTableHead>
+                <CTableRow>
+                  <CTableHeaderCell>Username</CTableHeaderCell>
+                  <CTableHeaderCell>Name</CTableHeaderCell>
+                  <CTableHeaderCell>Email</CTableHeaderCell>
+                  <CTableHeaderCell>Role</CTableHeaderCell>
+                  <CTableHeaderCell>Status</CTableHeaderCell>
+                  <CTableHeaderCell className="text-end">Actions</CTableHeaderCell>
+                </CTableRow>
+              </CTableHead>
+              <CTableBody>
+                {users.map((u) => (
+                  <CTableRow key={u.id}>
+                    <CTableDataCell className="fw-semibold">{u.username}</CTableDataCell>
+                    <CTableDataCell>{`${u.first_name || ''} ${u.last_name || ''}`.trim() || '—'}</CTableDataCell>
+                    <CTableDataCell>{u.email || '—'}</CTableDataCell>
+                    <CTableDataCell><CBadge color={u.role === 'ADMIN' ? 'info' : 'secondary'}>{u.role}</CBadge></CTableDataCell>
+                    <CTableDataCell><CBadge color={u.is_active ? 'success' : 'danger'}>{u.is_active ? 'Active' : 'Disabled'}</CBadge></CTableDataCell>
+                    <CTableDataCell className="text-end">
+                      <div className="d-inline-flex gap-1">
+                        <CButton size="sm" color="primary" variant="outline" onClick={() => openModal(u)}>Edit</CButton>
+                        {u.id !== currentUser?.id && (
+                          <CButton size="sm" color="danger" variant="outline" onClick={() => setDeleteTarget(u)}>Delete</CButton>
+                        )}
+                      </div>
+                    </CTableDataCell>
+                  </CTableRow>
+                ))}
+              </CTableBody>
+            </CTable>
+          )}
+        </CCardBody>
+      </CCard>
+
+      <CModal visible={modalOpen} onClose={() => setModalOpen(false)}>
+        <CModalHeader><CModalTitle>{editing ? 'Edit User' : 'Add User'}</CModalTitle></CModalHeader>
+        <CForm onSubmit={handleSave}>
+          <CModalBody>
+            <CRow className="g-3">
+              <CCol md={6}>
+                <CFormLabel>Username</CFormLabel>
+                <CFormInput required value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
+              </CCol>
+              <CCol md={6}>
+                <CFormLabel>Role</CFormLabel>
+                <CFormSelect value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+                  <option value="CASHIER">CASHIER</option>
+                  <option value="ADMIN">ADMIN</option>
+                </CFormSelect>
+              </CCol>
+              <CCol md={6}>
+                <CFormLabel>First Name</CFormLabel>
+                <CFormInput value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} />
+              </CCol>
+              <CCol md={6}>
+                <CFormLabel>Last Name</CFormLabel>
+                <CFormInput value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} />
+              </CCol>
+              <CCol md={6}>
+                <CFormLabel>Email</CFormLabel>
+                <CFormInput type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              </CCol>
+              <CCol md={6}>
+                <CFormLabel>Phone</CFormLabel>
+                <CFormInput value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              </CCol>
+              <CCol xs={12}>
+                <CFormLabel>{editing ? 'New Password (leave blank to keep current)' : 'Password'}</CFormLabel>
+                <CFormInput type="password" required={!editing} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+              </CCol>
+              <CCol xs={12}>
+                <CFormCheck id="userActive" label="Account Active" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />
+              </CCol>
+            </CRow>
+          </CModalBody>
+          <CModalFooter>
+            <CButton color="secondary" variant="outline" onClick={() => setModalOpen(false)}>Cancel</CButton>
+            <CButton color="primary" type="submit">Save User</CButton>
+          </CModalFooter>
+        </CForm>
+      </CModal>
+
+      <CModal visible={!!deleteTarget} onClose={() => setDeleteTarget(null)}>
+        <CModalHeader><CModalTitle>Delete User</CModalTitle></CModalHeader>
+        <CModalBody>Are you sure you want to delete <strong>{deleteTarget?.username}</strong>?</CModalBody>
+        <CModalFooter>
+          <CButton color="secondary" variant="outline" onClick={() => setDeleteTarget(null)}>Cancel</CButton>
+          <CButton color="danger" onClick={handleDelete}>Delete</CButton>
+        </CModalFooter>
+      </CModal>
+    </>
+  )
+}
+
+export default Users
