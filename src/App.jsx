@@ -63,8 +63,8 @@ const Page500 = React.lazy(() => import('./views/error-pages/page500/Page500'))
  * ReactDOM.render(<App />, document.getElementById('root'))
  */
 const App = () => {
-  const { isColorModeSet, setColorMode } = useColorModes('coreui-free-react-admin-template-theme')
-  const storedTheme = useSelector((state) => state.theme)
+  const { isColorModeSet, setColorMode } = useColorModes('smartstock-theme')
+  const storedTheme = useSelector((state) => state.smartstockTheme)
 
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.href.split('?')[1])

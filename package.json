@@ -1,17 +1,10 @@
 {
-  "name": "@coreui/coreui-free-react-admin-template",
-  "version": "5.7.0",
-  "description": "CoreUI Free React Admin Template",
+  "name": "smartstock-pos",
+  "version": "1.0.0",
+  "description": "SmartStock POS - inventory, sales, reports, and M-Pesa management",
   "homepage": ".",
-  "bugs": {
-    "url": "https://github.com/coreui/coreui-free-react-admin-template/issues"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git@github.com:coreui/coreui-free-react-admin-template.git"
-  },
   "license": "MIT",
-  "author": "The CoreUI Team (https://github.com/orgs/coreui/people)",
+  "author": "Vincent Nyasani",
   "scripts": {
     "build": "vite build",
     "lint": "eslint",

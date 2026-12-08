@@ -1,15 +1,10 @@
 {
-  "short_name": "CoreUI-React",
-  "name": "CoreUI-React sample",
-  "icons": [
-    {
-      "src": "./assets/img/favicon.png",
-      "sizes": "100x100",
-      "type": "image/png"
-    }
-  ],
+  "short_name": "SmartStock",
+  "name": "SmartStock POS",
+  "description": "Inventory, sales, reports, and M-Pesa management",
+  "icons": [],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#000000",
+  "theme_color": "#321fdb",
   "background_color": "#ffffff"
 }
