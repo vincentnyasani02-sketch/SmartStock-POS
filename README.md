@@ -215,3 +215,27 @@ src/
 ├── assets/              # Images and static brand assets
 └── views/authentication # Password and account recovery pages
 ```
+
+---
+
+## Ngrok Development Tunnel
+
+For local M-Pesa callback testing, use Ngrok to expose Django port 8000:
+
+```powershell
+ngrok http 8000
+```
+
+Set `DARAJA_CALLBACK_URL` in `backend/.env` to:
+
+```text
+https://<your-ngrok-domain>/api/payments/callback/
+```
+
+Ngrok inspection dashboard:
+
+```text
+http://127.0.0.1:4040
+```
+
+Django is configured to accept `.ngrok-free.app` and `.ngrok-free.dev` callback hosts.
