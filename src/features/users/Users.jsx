@@ -38,6 +38,7 @@ const EMPTY_USER = {
   role: 'CASHIER',
   password: '',
   is_active: true,
+  two_factor_enabled: true,
 }
 
 const Users = () => {
@@ -88,6 +89,7 @@ const Users = () => {
             role: u.role || 'CASHIER',
             password: '',
             is_active: u.is_active,
+            two_factor_enabled: u.two_factor_enabled !== false,
           }
         : EMPTY_USER,
     )
@@ -214,6 +216,7 @@ const Users = () => {
               </CCol>
               <CCol xs={12}>
                 <CFormCheck id="userActive" label="Account Active" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />
+                <CFormCheck id="twoFactorEnabled" label="Require email verification code at login (2FA)" checked={form.two_factor_enabled} onChange={(e) => setForm({ ...form, two_factor_enabled: e.target.checked })} />
               </CCol>
             </CRow>
           </CModalBody>

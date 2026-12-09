@@ -17,6 +17,7 @@ class UserProfile(models.Model):
     )
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.CASHIER)
     phone = models.CharField(max_length=20, blank=True)
+    two_factor_enabled = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -31,7 +32,26 @@ def ensure_user_profile(sender, instance, created, **kwargs):
             if (instance.is_superuser or instance.is_staff)
             else UserProfile.Role.CASHIER
         )
-        UserProfile.objects.get_or_create(user=instance, defaults={'role': default_role})
+        UserProfile.objects.get_or_create(user=instance, defaults={'role': default_role, 'two_factor_enabled': True})
+
+
+class EmailOtpChallenge(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='email_otp_challenges',
+    )
+    code_hash = models.CharField(max_length=128)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    consumed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'OTP challenge for {self.user.username}'
 
 
 class StoreSettings(models.Model):

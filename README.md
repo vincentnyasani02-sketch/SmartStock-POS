@@ -106,6 +106,15 @@ DARAJA_CONSUMER_SECRET=your_daraja_consumer_secret
 DARAJA_SHORTCODE=174379
 DARAJA_PASSKEY=your_daraja_passkey
 DARAJA_CALLBACK_URL=https://your-ngrok-domain.ngrok-free.app/api/payments/callback/
+
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_HOST_USER=your-email@gmail.com
+EMAIL_HOST_PASSWORD=your-app-password
+EMAIL_USE_TLS=True
+EMAIL_USE_SSL=False
+DEFAULT_FROM_EMAIL=SmartStock POS <your-email@gmail.com>
 ```
 
 ---

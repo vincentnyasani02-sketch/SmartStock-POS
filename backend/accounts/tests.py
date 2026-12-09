@@ -1,9 +1,12 @@
+from unittest.mock import patch
+import re
+
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from accounts.models import UserProfile
+from accounts.models import EmailOtpChallenge, UserProfile
 
 User = get_user_model()
 
@@ -11,10 +14,10 @@ User = get_user_model()
 class AccountsAuthTests(APITestCase):
     def setUp(self):
         self.admin = User.objects.create_user(username='admin_u', password='Password@123', is_staff=True)
-        UserProfile.objects.update_or_create(user=self.admin, defaults={'role': UserProfile.Role.ADMIN})
+        UserProfile.objects.update_or_create(user=self.admin, defaults={'role': UserProfile.Role.ADMIN, 'two_factor_enabled': False})
 
         self.cashier = User.objects.create_user(username='cashier_u', password='Password@123')
-        UserProfile.objects.update_or_create(user=self.cashier, defaults={'role': UserProfile.Role.CASHIER})
+        UserProfile.objects.update_or_create(user=self.cashier, defaults={'role': UserProfile.Role.CASHIER, 'two_factor_enabled': False})
 
     def test_login_and_profile_returns_role(self):
         res = self.client.post(reverse('login'), {'username': 'cashier_u', 'password': 'Password@123'})
@@ -71,3 +74,28 @@ class AccountsAuthTests(APITestCase):
         res = self.client.post('/api/accounts/password-reset/', {'email': 'does-not-exist@example.com'})
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertIn('If the email exists', res.data['detail'])
+
+    @patch('accounts.views.send_mail')
+    def test_email_two_factor_login(self, mock_send_mail):
+        self.admin.email = 'admin@example.com'
+        self.admin.save(update_fields=['email'])
+        self.admin.profile.two_factor_enabled = True
+        self.admin.profile.save(update_fields=['two_factor_enabled'])
+
+        login_res = self.client.post(reverse('login'), {'username': 'admin_u', 'password': 'Password@123'})
+        self.assertEqual(login_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(login_res.data['requires_2fa'])
+        mock_send_mail.assert_called_once()
+
+        message = mock_send_mail.call_args.kwargs['message']
+        code_match = re.search(r'code is (\d{6})', message)
+        self.assertIsNotNone(code_match)
+
+        verify_res = self.client.post(reverse('verify_otp'), {
+            'challenge_id': login_res.data['challenge_id'],
+            'code': code_match.group(1),
+        })
+        self.assertEqual(verify_res.status_code, status.HTTP_200_OK)
+        self.assertIn('access', verify_res.data)
+        challenge = EmailOtpChallenge.objects.get(id=login_res.data['challenge_id'])
+        self.assertTrue(challenge.consumed)

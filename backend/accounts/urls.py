@@ -13,6 +13,7 @@ from .views import (
     RegisterView,
     StoreSettingsView,
     UserViewSet,
+    VerifyLoginOtpView,
 )
 
 router = DefaultRouter()
@@ -29,5 +30,6 @@ urlpatterns = [
     path('change-password/', ChangePasswordView.as_view(), name='change_password'),
     path('password-reset/', PasswordResetRequestView.as_view(), name='password_reset_request'),
     path('settings/', StoreSettingsView.as_view(), name='store_settings'),
+    path('verify-otp/', VerifyLoginOtpView.as_view(), name='verify_otp'),
     path('', include(router.urls)),
 ]

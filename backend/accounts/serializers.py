@@ -51,6 +51,7 @@ class RegisterSerializer(serializers.ModelSerializer):
 class UserSerializer(serializers.ModelSerializer):
     role = serializers.SerializerMethodField()
     phone = serializers.SerializerMethodField()
+    two_factor_enabled = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -64,6 +65,7 @@ class UserSerializer(serializers.ModelSerializer):
             'is_active',
             'role',
             'phone',
+            'two_factor_enabled',
             'date_joined',
         ]
 
@@ -74,11 +76,16 @@ class UserSerializer(serializers.ModelSerializer):
         profile = getattr(obj, 'profile', None)
         return profile.phone if profile else ''
 
+    def get_two_factor_enabled(self, obj):
+        profile = getattr(obj, 'profile', None)
+        return profile.two_factor_enabled if profile else False
+
 
 class UserManageSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=False, allow_blank=True)
     role = serializers.ChoiceField(choices=UserProfile.Role.choices, default=UserProfile.Role.CASHIER)
     phone = serializers.CharField(required=False, allow_blank=True, default='')
+    two_factor_enabled = serializers.BooleanField(required=False, default=True)
 
     class Meta:
         model = User
@@ -92,6 +99,7 @@ class UserManageSerializer(serializers.ModelSerializer):
             'is_active',
             'role',
             'phone',
+            'two_factor_enabled',
             'date_joined',
         ]
         read_only_fields = ['date_joined']
@@ -104,6 +112,7 @@ class UserManageSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         role = validated_data.pop('role', UserProfile.Role.CASHIER)
         phone = validated_data.pop('phone', '')
+        two_factor_enabled = validated_data.pop('two_factor_enabled', True)
         password = validated_data.pop('password', None)
         if not password:
             raise serializers.ValidationError({'password': 'Password is required when creating a user.'})
@@ -115,12 +124,14 @@ class UserManageSerializer(serializers.ModelSerializer):
         profile, _ = UserProfile.objects.get_or_create(user=user)
         profile.role = role
         profile.phone = phone
-        profile.save(update_fields=['role', 'phone'])
+        profile.two_factor_enabled = two_factor_enabled
+        profile.save(update_fields=['role', 'phone', 'two_factor_enabled'])
         return user
 
     def update(self, instance, validated_data):
         role = validated_data.pop('role', None)
         phone = validated_data.pop('phone', None)
+        two_factor_enabled = validated_data.pop('two_factor_enabled', None)
         password = validated_data.pop('password', None)
         for attr, val in validated_data.items():
             setattr(instance, attr, val)
@@ -135,6 +146,8 @@ class UserManageSerializer(serializers.ModelSerializer):
             profile.role = role
         if phone is not None:
             profile.phone = phone
+        if two_factor_enabled is not None:
+            profile.two_factor_enabled = two_factor_enabled
         profile.save()
         return instance
 
