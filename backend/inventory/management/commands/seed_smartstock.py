@@ -1,3 +1,4 @@
+import os
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -21,6 +22,7 @@ class Command(BaseCommand):
             username='admin',
             defaults={'email': 'admin@smartstockpos.co.ke', 'first_name': 'System', 'last_name': 'Admin', 'is_staff': True, 'is_superuser': True},
         )
+        admin_user.email = os.getenv('OTP_EMAIL_ADDRESS', '') or os.getenv('EMAIL_HOST_USER', '') or 'admin@smartstockpos.co.ke'
         admin_user.is_staff = True
         admin_user.is_superuser = True
         admin_user.is_active = True

@@ -2,12 +2,12 @@ import hashlib
 import secrets
 
 from django.contrib.auth import authenticate, get_user_model
-from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
 from django.core.mail import send_mail
 from django.conf import settings
 from django.utils import timezone
 from django.contrib.auth.tokens import default_token_generator
-from django.utils.http import urlsafe_base64_decode
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.utils.encoding import force_bytes
 
 from django.db.models import Q
 from rest_framework import status, viewsets
@@ -264,15 +264,26 @@ class PasswordResetRequestView(APIView):
     def post(self, request):
         serializer = PasswordResetRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        form = PasswordResetForm({'email': serializer.validated_data['email']})
-        if form.is_valid():
-            form.save(
-                request=request,
-                use_https=request.is_secure(),
-                email_template_name='registration/password_reset_email.html',
-                subject_template_name='registration/password_reset_subject.txt',
-                extra_email_context={'frontend_base_url': settings.FRONTEND_BASE_URL},
+        email = serializer.validated_data['email'].strip().lower()
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+
+        if user:
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            reset_url = f'{settings.FRONTEND_BASE_URL}/#/authentication/change-password/{uid}/{token}/'
+            send_mail(
+                subject='SmartStock POS password reset',
+                message=(
+                    'You requested a password reset for your SmartStock POS account.\n\n'
+                    f'Open this link to choose a new password:\n{reset_url}\n\n'
+                    'If you did not request this, ignore this email.'
+                ),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[user.email],
+                fail_silently=False,
             )
+            record_audit(user, 'PASSWORD_RESET_REQUEST', f'user:{user.id}', request=request)
+
         return Response({'detail': 'If the email exists, password reset instructions have been sent.'})
 
 
