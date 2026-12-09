@@ -68,6 +68,20 @@ const Login = () => {
     }
   }
 
+  const handleResendOtp = async () => {
+    setError('')
+    setLoading(true)
+    try {
+      const { data } = await api.post('/accounts/resend-otp/', { challenge_id: challenge.challenge_id })
+      setChallenge(data)
+      setOtp('')
+    } catch (requestError) {
+      setError(getApiError(requestError))
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
     <div className="bg-body-tertiary min-vh-100 d-flex flex-row align-items-center">
       <CContainer>
@@ -134,18 +148,29 @@ const Login = () => {
                         {loading ? 'Please wait...' : challenge ? 'Verify and sign in' : 'Sign in'}
                       </CButton>
                       {challenge && (
-                        <CButton
-                          color="link"
-                          type="button"
-                          className="w-100 mt-2"
-                          onClick={() => {
-                            setChallenge(null)
-                            setOtp('')
-                            setError('')
-                          }}
-                        >
-                          Back to login
-                        </CButton>
+                        <>
+                          <CButton
+                            color="link"
+                            type="button"
+                            className="w-100 mt-2"
+                            onClick={() => {
+                              setChallenge(null)
+                              setOtp('')
+                              setError('')
+                            }}
+                          >
+                            Back to login
+                          </CButton>
+                          <CButton
+                            color="link"
+                            type="button"
+                            className="w-100 mt-2"
+                            onClick={handleResendOtp}
+                            disabled={loading}
+                          >
+                            Resend OTP
+                          </CButton>
+                        </>
                       )}
                     </CCol>
                   </CForm>
@@ -155,7 +180,7 @@ const Login = () => {
                   <div className="text-center">
                     <small className="text-body-secondary">
                       Don't have an account?{' '}
-                      <Link to="/register" className="text-decoration-none">
+                      <Link to="/authentication/register" className="text-decoration-none">
                         Sign up
                       </Link>
                     </small>

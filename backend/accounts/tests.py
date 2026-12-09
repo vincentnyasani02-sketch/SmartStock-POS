@@ -2,7 +2,10 @@ from unittest.mock import patch
 import re
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.tokens import default_token_generator
 from django.urls import reverse
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -99,3 +102,26 @@ class AccountsAuthTests(APITestCase):
         self.assertIn('access', verify_res.data)
         challenge = EmailOtpChallenge.objects.get(id=login_res.data['challenge_id'])
         self.assertTrue(challenge.consumed)
+
+    @patch('accounts.views.send_mail')
+    def test_password_reset_flow(self, mock_send_mail):
+        self.admin.email = 'admin@example.com'
+        self.admin.save(update_fields=['email'])
+
+        res = self.client.post('/api/accounts/password-reset/', {'email': 'admin@example.com'})
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn('If the email exists', res.data['detail'])
+
+        uid = urlsafe_base64_encode(force_bytes(self.admin.pk))
+        token = default_token_generator.make_token(self.admin)
+
+        res = self.client.post('/api/accounts/password-reset-confirm/', {
+            'uid': uid,
+            'token': token,
+            'new_password': 'NewPassword@123',
+            'confirm_password': 'NewPassword@123',
+        })
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.check_password('NewPassword@123'))

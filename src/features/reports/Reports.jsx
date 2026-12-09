@@ -24,6 +24,8 @@ const Reports = () => {
   const [dateTo, setDateTo] = useState('')
   const [salesReport, setSalesReport] = useState(null)
   const [inventoryReport, setInventoryReport] = useState(null)
+  const [biReport, setBiReport] = useState(null)
+  const [cashierPerf, setCashierPerf] = useState([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
@@ -34,12 +36,16 @@ const Reports = () => {
       const params = {}
       if (dateFrom) params.date_from = dateFrom
       if (dateTo) params.date_to = dateTo
-      const [salesRes, invRes] = await Promise.all([
+      const [salesRes, invRes, biRes, perfRes] = await Promise.all([
         api.get('/reports/sales/', { params }),
         api.get('/reports/inventory/'),
+        api.get('/reports/business-intelligence/'),
+        api.get('/reports/cashier-performance/'),
       ])
       setSalesReport(salesRes.data)
       setInventoryReport(invRes.data)
+      setBiReport(biRes.data)
+      setCashierPerf(Array.isArray(perfRes.data) ? perfRes.data : [])
     } catch (err) {
       setError(getApiError(err))
     } finally {
@@ -169,6 +175,51 @@ const Reports = () => {
                         <CTableDataCell>{item.reorder_level}</CTableDataCell>
                       </CTableRow>
                     ))}
+                  </CTableBody>
+                </CTable>
+              </CCardBody>
+            </CCard>
+          </CCol>
+
+          <CCol lg={6}>
+            <CCard className="h-100">
+              <CCardHeader className="fw-semibold">Profit &amp; Loss Summary</CCardHeader>
+              <CCardBody>
+                <div className="d-flex flex-column gap-2">
+                  <div className="d-flex justify-content-between"><span>Total Revenue</span><strong>KES {Number(biReport?.revenue ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong></div>
+                  <div className="d-flex justify-content-between"><span>Cost of Goods Sold (COGS)</span><strong>KES {Number(biReport?.cogs ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong></div>
+                  <div className="d-flex justify-content-between border-top pt-2"><span>Gross Profit</span><strong className="text-success">KES {Number(biReport?.gross_profit ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong></div>
+                  <div className="d-flex justify-content-between"><span>Gross Margin</span><CBadge color="info">{biReport?.gross_margin_pct ?? 0}%</CBadge></div>
+                </div>
+              </CCardBody>
+            </CCard>
+          </CCol>
+
+          <CCol lg={6}>
+            <CCard className="h-100">
+              <CCardHeader className="fw-semibold">Cashier Performance</CCardHeader>
+              <CCardBody>
+                <CTable small hover responsive>
+                  <CTableHead>
+                    <CTableRow>
+                      <CTableHeaderCell>Cashier</CTableHeaderCell>
+                      <CTableHeaderCell>Sales</CTableHeaderCell>
+                      <CTableHeaderCell>Revenue (KES)</CTableHeaderCell>
+                      <CTableHeaderCell>Avg Basket</CTableHeaderCell>
+                    </CTableRow>
+                  </CTableHead>
+                  <CTableBody>
+                    {cashierPerf.map((c) => (
+                      <CTableRow key={c.user_id}>
+                        <CTableDataCell className="fw-semibold">{c.username}</CTableDataCell>
+                        <CTableDataCell>{c.sales_count}</CTableDataCell>
+                        <CTableDataCell>{Number(c.total_revenue).toFixed(2)}</CTableDataCell>
+                        <CTableDataCell>{Number(c.average_sale).toFixed(2)}</CTableDataCell>
+                      </CTableRow>
+                    ))}
+                    {!cashierPerf.length && (
+                      <CTableRow><CTableDataCell colSpan={4} className="text-center text-body-secondary">No cashier sales data.</CTableDataCell></CTableRow>
+                    )}
                   </CTableBody>
                 </CTable>
               </CCardBody>

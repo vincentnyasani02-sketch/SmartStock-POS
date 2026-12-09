@@ -106,11 +106,14 @@ class MpesaPaymentViewSet(viewsets.ReadOnlyModelViewSet):
             )
             return Response(MpesaPaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
         except (requests.RequestException, DarajaError) as exc:
+            detail_msg = str(exc)
+            if isinstance(exc, requests.HTTPError) and exc.response is not None:
+                detail_msg = exc.response.text or detail_msg
             payment.status = MpesaPayment.Status.FAILED
-            payment.result_description = str(exc)
+            payment.result_description = detail_msg
             payment.save(update_fields=['status', 'result_description', 'updated_at'])
             return Response(
-                {'detail': 'M-Pesa STK Push request failed.', 'error': str(exc)},
+                {'detail': 'M-Pesa STK Push request failed.', 'error': detail_msg},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 

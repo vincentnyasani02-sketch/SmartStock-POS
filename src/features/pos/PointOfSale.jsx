@@ -27,6 +27,7 @@ import {
 } from '@coreui/react'
 import api, { getApiError } from '../../services/api'
 import ReceiptModal from '../../shared/ReceiptModal'
+import { enqueueOfflineSale, getOfflineSales, syncOfflineSales } from '../../utils/offlineQueue'
 
 const PointOfSale = () => {
   const [products, setProducts] = useState([])
@@ -52,7 +53,14 @@ const PointOfSale = () => {
   const [custModalOpen, setCustModalOpen] = useState(false)
   const [newCustomer, setNewCustomer] = useState({ name: '', phone: '', email: '' })
 
+  const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true)
+  const [offlineCount, setOfflineCount] = useState(() => getOfflineSales().length)
+  const [barcodeInput, setBarcodeInput] = useState('')
+  const [scannerOpen, setScannerOpen] = useState(false)
+
   const pollTimerRef = useRef(null)
+  const videoRef = useRef(null)
+  const streamRef = useRef(null)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -72,12 +80,31 @@ const PointOfSale = () => {
     }
   }, [])
 
-  useEffect(() => {
-    loadData()
-    return () => {
-      if (pollTimerRef.current) clearInterval(pollTimerRef.current)
+  const handleSyncOffline = useCallback(async () => {
+    if (!navigator.onLine) return
+    const result = await syncOfflineSales(api)
+    setOfflineCount(getOfflineSales().length)
+    if (result.synced > 0) {
+      setMessage(`Synchronized ${result.synced} offline cash sale(s).`)
+      loadData()
     }
   }, [loadData])
+
+  useEffect(() => {
+    loadData()
+    const onOnline = () => {
+      setIsOnline(true)
+      handleSyncOffline()
+    }
+    const onOffline = () => setIsOnline(false)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
+    return () => {
+      if (pollTimerRef.current) clearInterval(pollTimerRef.current)
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
+    }
+  }, [loadData, handleSyncOffline])
 
   const filteredProducts = products.filter((p) => {
     const matchesCat = !categoryFilter || String(p.category) === categoryFilter
@@ -185,6 +212,22 @@ const PointOfSale = () => {
 
   const completeSale = async () => {
     if (!cart.length) return
+    if (!isOnline) {
+      if (paymentMethod !== 'cash') {
+        setError('Offline mode only supports Cash sales. M-Pesa requires internet connectivity.')
+        return
+      }
+      enqueueOfflineSale({
+        items: cart.map((item) => ({ product: item.id, quantity: item.quantity })),
+        discount: numericDiscount.toFixed(2),
+        customer: selectedCustomer ? Number(selectedCustomer) : undefined,
+      })
+      setOfflineCount(getOfflineSales().length)
+      setCart([])
+      setDiscount(0)
+      setMessage('Offline Cash sale queued securely. It will sync automatically when connectivity returns.')
+      return
+    }
     if (paymentMethod === 'mpesa' && !phone.trim()) {
       setError('Enter the customer M-Pesa phone number (e.g. 0712345678).')
       return
@@ -237,9 +280,82 @@ const PointOfSale = () => {
     }
   }
 
+  const handleBarcodeLookup = (code) => {
+    const trimmed = String(code || '').trim().toLowerCase()
+    if (!trimmed) return
+    const match = products.find(
+      (p) => (p.barcode || '').toLowerCase() === trimmed || p.sku.toLowerCase() === trimmed,
+    )
+    if (match) {
+      addToCart(match)
+      setMessage(`Scanned: ${match.name}`)
+      setBarcodeInput('')
+    } else {
+      setError(`No product found for barcode/SKU "${code}".`)
+    }
+  }
+
+  const stopCameraScanner = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop())
+      streamRef.current = null
+    }
+    setScannerOpen(false)
+  }
+
+  const startCameraScanner = async () => {
+    setError('')
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError('Camera access is not available in this browser.')
+      return
+    }
+    if (!('BarcodeDetector' in window)) {
+      setError('Camera BarcodeDetector API is not supported in this browser. Use a USB scanner or search box.')
+      return
+    }
+    setScannerOpen(true)
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+      streamRef.current = stream
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream
+        await videoRef.current.play()
+      }
+      const detector = new window.BarcodeDetector()
+      const scanLoop = async () => {
+        if (!streamRef.current || !videoRef.current) return
+        try {
+          const barcodes = await detector.detect(videoRef.current)
+          if (barcodes.length > 0) {
+            handleBarcodeLookup(barcodes[0].rawValue)
+            stopCameraScanner()
+            return
+          }
+        } catch {
+          // Ignore single frame errors
+        }
+        requestAnimationFrame(scanLoop)
+      }
+      requestAnimationFrame(scanLoop)
+    } catch {
+      stopCameraScanner()
+      setError('Unable to access camera. Check browser permissions.')
+    }
+  }
+
   return (
     <>
-      <h2 className="mb-4">Point of Sale</h2>
+      <div className="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <h2 className="mb-0">Point of Sale</h2>
+        <div className="d-flex align-items-center gap-2">
+          <CBadge color={isOnline ? 'success' : 'warning'}>{isOnline ? 'Online' : 'Offline Mode (Cash Only)'}</CBadge>
+          {offlineCount > 0 && (
+            <CButton size="sm" color="info" onClick={handleSyncOffline} disabled={!isOnline}>
+              Sync Offline Sales ({offlineCount})
+            </CButton>
+          )}
+        </div>
+      </div>
       {error && <CAlert color="danger" dismissible onClose={() => setError('')}>{error}</CAlert>}
       {message && <CAlert color="success" dismissible onClose={() => setMessage('')}>{message}</CAlert>}
 
@@ -249,6 +365,26 @@ const PointOfSale = () => {
           <CCard className="h-100">
             <CCardHeader className="fw-semibold">Select Products</CCardHeader>
             <CCardBody>
+              <CRow className="g-2 mb-2">
+                <CCol sm={8}>
+                  <CFormInput
+                    placeholder="USB Barcode Scanner: Scan or type barcode/SKU + Enter..."
+                    value={barcodeInput}
+                    onChange={(e) => setBarcodeInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        handleBarcodeLookup(barcodeInput)
+                      }
+                    }}
+                  />
+                </CCol>
+                <CCol sm={4}>
+                  <CButton color="secondary" variant="outline" className="w-100" onClick={startCameraScanner}>
+                    Camera Scan
+                  </CButton>
+                </CCol>
+              </CRow>
               <CRow className="g-2 mb-3">
                 <CCol sm={7}>
                   <CFormInput
@@ -465,6 +601,17 @@ const PointOfSale = () => {
       </CModal>
 
       <ReceiptModal sale={receiptSale} visible={!!receiptSale} onClose={() => setReceiptSale(null)} />
+
+      <CModal visible={scannerOpen} onClose={stopCameraScanner}>
+        <CModalHeader><CModalTitle>Camera Barcode Scanner</CModalTitle></CModalHeader>
+        <CModalBody className="text-center">
+          <video ref={videoRef} style={{ width: '100%', borderRadius: 8 }} muted playsInline />
+          <div className="small text-body-secondary mt-2">Point camera at product barcode.</div>
+        </CModalBody>
+        <CModalFooter>
+          <CButton color="secondary" onClick={stopCameraScanner}>Close</CButton>
+        </CModalFooter>
+      </CModal>
     </>
   )
 }

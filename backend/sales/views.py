@@ -1,5 +1,7 @@
+from django.conf import settings
+from django.core.mail import send_mail
 from django.shortcuts import get_object_or_404, render
-from rest_framework import filters, viewsets
+from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -79,6 +81,37 @@ class SaleViewSet(viewsets.ModelViewSet):
                 'mpesa_receipt': mpesa_payment.mpesa_receipt_number if mpesa_payment else '',
             },
         )
+
+    @action(detail=True, methods=['post'], url_path='email-receipt')
+    def email_receipt(self, request, pk=None):
+        sale = self.get_object()
+        recipient = str(request.data.get('email') or (sale.customer.email if sale.customer else '')).strip()
+        if not recipient:
+            return Response({'detail': 'Customer email address is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        store = StoreSettings.get_solo()
+        lines = [
+            f'{store.business_name} - Digital Receipt',
+            f'Receipt No: {sale.receipt_number}',
+            f'Date: {sale.created_at.strftime("%Y-%m-%d %H:%M")}',
+            f'Payment Method: {sale.payment_method.upper()}',
+            '',
+            'Items:',
+        ]
+        for item in sale.items.select_related('product').all():
+            lines.append(f'- {item.product.name} x{item.quantity} @ {item.unit_price:.2f} = {item.line_total:.2f}')
+        lines.append('')
+        lines.append(f'Total Paid: {store.currency} {sale.total:.2f}')
+        lines.append(store.receipt_footer)
+
+        send_mail(
+            subject=f'{store.business_name} Receipt {sale.receipt_number}',
+            message='\n'.join(lines),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[recipient],
+            fail_silently=False,
+        )
+        return Response({'detail': f'Receipt sent to {recipient}.'})
 
 
 class VerifyReceiptView(APIView):

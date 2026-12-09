@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSelector } from 'react-redux'
 import {
   CAlert,
   CBadge,
@@ -34,6 +35,8 @@ const STATUS_COLOR = {
 }
 
 const Payments = () => {
+  const user = useSelector((state) => state.user)
+  const isAdmin = user?.role === 'ADMIN' || user?.is_staff
   const [payments, setPayments] = useState([])
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
@@ -77,9 +80,30 @@ const Payments = () => {
     }
   }
 
+  const runReconcile = async () => {
+    setError('')
+    setNotice('')
+    try {
+      const { data } = await api.post('/payments/reconcile/')
+      setNotice(
+        `Reconciliation complete: ${data.reconciled_count} matched, ${data.discrepancies.length} discrepancies, ${data.unmatched_non_success_count} non-success.`,
+      )
+      loadPayments()
+    } catch (err) {
+      setError(getApiError(err))
+    }
+  }
+
   return (
     <>
-      <h2 className="mb-4">M-Pesa Payments</h2>
+      <div className="d-flex justify-content-between align-items-center mb-4">
+        <h2 className="mb-0">M-Pesa Payments</h2>
+        {isAdmin && (
+          <CButton color="primary" onClick={runReconcile}>
+            Reconcile Transactions
+          </CButton>
+        )}
+      </div>
       {error && <CAlert color="danger" dismissible onClose={() => setError('')}>{error}</CAlert>}
       {notice && <CAlert color="info" dismissible onClose={() => setNotice('')}>{notice}</CAlert>}
 
@@ -124,6 +148,7 @@ const Payments = () => {
                   <CTableHeaderCell>Phone</CTableHeaderCell>
                   <CTableHeaderCell>Amount (KES)</CTableHeaderCell>
                   <CTableHeaderCell>Status</CTableHeaderCell>
+                  <CTableHeaderCell>Reconciled</CTableHeaderCell>
                   <CTableHeaderCell>Date</CTableHeaderCell>
                   <CTableHeaderCell className="text-end">Actions</CTableHeaderCell>
                 </CTableRow>
@@ -139,6 +164,11 @@ const Payments = () => {
                     <CTableDataCell>
                       <CBadge color={STATUS_COLOR[payment.status] || 'secondary'} className="text-uppercase">
                         {payment.status}
+                      </CBadge>
+                    </CTableDataCell>
+                    <CTableDataCell>
+                      <CBadge color={payment.reconciled ? 'success' : 'secondary'}>
+                        {payment.reconciled ? 'Matched' : 'Unmatched'}
                       </CBadge>
                     </CTableDataCell>
                     <CTableDataCell>{new Date(payment.created_at).toLocaleString()}</CTableDataCell>

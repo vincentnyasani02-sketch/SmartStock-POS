@@ -2,10 +2,12 @@ import hashlib
 import secrets
 
 from django.contrib.auth import authenticate, get_user_model
-from django.contrib.auth.forms import PasswordResetForm
+from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
 from django.core.mail import send_mail
 from django.conf import settings
 from django.utils import timezone
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.http import urlsafe_base64_decode
 
 from django.db.models import Q
 from rest_framework import status, viewsets
@@ -233,7 +235,13 @@ class NotificationViewSet(viewsets.ModelViewSet):
     def password_reset(self, request):
         form = PasswordResetForm(data=request.data)
         if form.is_valid():
-            form.save(request=request, use_https=request.is_secure())
+            form.save(
+                request=request,
+                use_https=request.is_secure(),
+                email_template_name='registration/password_reset_email.html',
+                subject_template_name='registration/password_reset_subject.txt',
+                extra_email_context={'frontend_base_url': settings.FRONTEND_BASE_URL},
+            )
             return Response({'detail': 'Password reset e-mail has been sent.'})
         return Response(form.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -258,5 +266,75 @@ class PasswordResetRequestView(APIView):
         serializer.is_valid(raise_exception=True)
         form = PasswordResetForm({'email': serializer.validated_data['email']})
         if form.is_valid():
-            form.save(request=request, use_https=request.is_secure())
+            form.save(
+                request=request,
+                use_https=request.is_secure(),
+                email_template_name='registration/password_reset_email.html',
+                subject_template_name='registration/password_reset_subject.txt',
+                extra_email_context={'frontend_base_url': settings.FRONTEND_BASE_URL},
+            )
         return Response({'detail': 'If the email exists, password reset instructions have been sent.'})
+
+
+class ResendLoginOtpView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        challenge_id = request.data.get('challenge_id')
+        try:
+            old_challenge = EmailOtpChallenge.objects.select_related('user').get(id=challenge_id)
+        except EmailOtpChallenge.DoesNotExist:
+            return Response({'detail': 'Login verification session is invalid.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if old_challenge.consumed:
+            return Response({'detail': 'Login verification session is no longer active.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = old_challenge.user
+        old_challenge.consumed = True
+        old_challenge.save(update_fields=['consumed'])
+
+        code = f'{secrets.randbelow(900000) + 100000}'
+        challenge = EmailOtpChallenge.objects.create(
+            user=user,
+            code_hash=hashlib.sha256(code.encode()).hexdigest(),
+            expires_at=timezone.now() + timezone.timedelta(minutes=10),
+        )
+        send_mail(
+            subject='Your new SmartStock POS login code',
+            message=f'Your SmartStock POS verification code is {code}. It expires in 10 minutes.',
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            fail_silently=False,
+        )
+        email_name, email_domain = user.email.rsplit('@', 1)
+        return Response({'challenge_id': challenge.id, 'masked_email': f'{email_name[:2]}***@{email_domain}'})
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        uidb64 = request.data.get('uidb64') or request.data.get('uid', '')
+        token = request.data.get('token', '')
+        new_password = request.data.get('new_password', '')
+        confirm_password = request.data.get('confirm_password', '')
+
+        if new_password != confirm_password:
+            return Response({'confirm_password': ['Passwords do not match.']}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            uid = urlsafe_base64_decode(uidb64).decode()
+            user = User.objects.get(pk=uid)
+        except (TypeError, ValueError, OverflowError, User.DoesNotExist, UnicodeDecodeError):
+            return Response({'detail': 'Password reset link is invalid.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not default_token_generator.check_token(user, token):
+            return Response({'detail': 'Password reset link is invalid or has expired.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        form = SetPasswordForm(user, {'new_password1': new_password, 'new_password2': confirm_password})
+        if not form.is_valid():
+            return Response(form.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        form.save()
+        record_audit(user, 'PASSWORD_RESET', f'user:{user.id}', request=request)
+        return Response({'detail': 'Password reset successfully.'})

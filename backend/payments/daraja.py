@@ -51,7 +51,13 @@ class DarajaClient:
         self.callback_url = settings.MPESA_CALLBACK_URL
 
     def is_configured(self) -> bool:
-        return bool(self.consumer_key and self.consumer_secret and self.passkey and self.shortcode)
+        return bool(
+            self.consumer_key
+            and self.consumer_secret
+            and self.passkey
+            and self.shortcode
+            and self.callback_url
+        )
 
     def get_access_token(self) -> str:
         url = f'{self.base_url}/oauth/v1/generate?grant_type=client_credentials'

@@ -42,6 +42,18 @@ const navigation = [
   },
   {
     component: CNavItem,
+    name: 'Stock Movements',
+    to: '/stock-movements',
+    icon: <CIcon icon={cilList} customClassName="nav-icon" />,
+  },
+  {
+    component: CNavItem,
+    name: 'Suppliers & POs',
+    to: '/suppliers',
+    icon: <CIcon icon={cilTags} customClassName="nav-icon" />,
+  },
+  {
+    component: CNavItem,
     name: 'Sales',
     to: '/sales',
     icon: <CIcon icon={cilCash} customClassName="nav-icon" />,
@@ -63,6 +75,12 @@ const navigation = [
     name: 'Reports',
     to: '/reports',
     icon: <CIcon icon={cilChartPie} customClassName="nav-icon" />,
+  },
+  {
+    component: CNavItem,
+    name: 'Notifications',
+    to: '/notifications',
+    icon: <CIcon icon={cilSpeedometer} customClassName="nav-icon" />,
   },
   { component: CNavTitle, name: 'Administration', adminOnly: true },
   {

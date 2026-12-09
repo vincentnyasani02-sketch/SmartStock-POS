@@ -33,15 +33,21 @@ const MetricCard = ({ title, value, subtitle, color = 'primary' }) => (
 const Dashboard = () => {
   const [data, setData] = useState(null)
   const [charts, setCharts] = useState(null)
+  const [bi, setBi] = useState(null)
   const [revenuePeriod, setRevenuePeriod] = useState('daily')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    Promise.all([api.get('/reports/dashboard/'), api.get('/reports/sales-chart/')])
-      .then(([dashRes, chartRes]) => {
+    Promise.all([
+      api.get('/reports/dashboard/'),
+      api.get('/reports/sales-chart/'),
+      api.get('/reports/business-intelligence/'),
+    ])
+      .then(([dashRes, chartRes, biRes]) => {
         setData(dashRes.data)
         setCharts(chartRes.data)
+        setBi(biRes.data)
       })
       .catch((err) => setError(getApiError(err)))
       .finally(() => setLoading(false))
@@ -201,6 +207,55 @@ const Dashboard = () => {
               </CCard>
             </CCol>
           </CRow>
+
+          {bi && (
+            <CRow className="g-4 mt-1">
+              <CCol lg={4}>
+                <CCard className="h-100">
+                  <CCardHeader className="fw-semibold">Profit &amp; COGS Summary</CCardHeader>
+                  <CCardBody className="d-flex flex-column gap-2">
+                    <div className="d-flex justify-content-between"><span>Total Revenue</span><strong>KES {Number(bi.revenue).toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong></div>
+                    <div className="d-flex justify-content-between"><span>Cost of Goods Sold</span><strong>KES {Number(bi.cogs).toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong></div>
+                    <div className="d-flex justify-content-between border-top pt-2"><span>Gross Profit</span><strong className="text-success">KES {Number(bi.gross_profit).toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong></div>
+                    <div className="d-flex justify-content-between"><span>Gross Margin</span><CBadge color="info">{bi.gross_margin_pct}%</CBadge></div>
+                  </CCardBody>
+                </CCard>
+              </CCol>
+
+              <CCol lg={8}>
+                <CCard className="h-100">
+                  <CCardHeader className="fw-semibold">Stock Replenishment Recommendations</CCardHeader>
+                  <CCardBody>
+                    <CTable small hover responsive>
+                      <CTableHead>
+                        <CTableRow>
+                          <CTableHeaderCell>Product</CTableHeaderCell>
+                          <CTableHeaderCell>Stock</CTableHeaderCell>
+                          <CTableHeaderCell>30d Sold</CTableHeaderCell>
+                          <CTableHeaderCell>Days Left</CTableHeaderCell>
+                          <CTableHeaderCell>Suggested Order</CTableHeaderCell>
+                        </CTableRow>
+                      </CTableHead>
+                      <CTableBody>
+                        {(bi.replenishment_recommendations || []).map((r) => (
+                          <CTableRow key={r.id}>
+                            <CTableDataCell className="fw-semibold">{r.name}</CTableDataCell>
+                            <CTableDataCell><CBadge color="warning">{r.current_stock}</CBadge></CTableDataCell>
+                            <CTableDataCell>{r.sold_30_days}</CTableDataCell>
+                            <CTableDataCell>{r.days_of_stock_left ?? '—'}</CTableDataCell>
+                            <CTableDataCell><CBadge color="primary">+{r.recommended_order_qty}</CBadge></CTableDataCell>
+                          </CTableRow>
+                        ))}
+                        {!(bi.replenishment_recommendations || []).length && (
+                          <CTableRow><CTableDataCell colSpan={5} className="text-center text-body-secondary">No immediate replenishment needed.</CTableDataCell></CTableRow>
+                        )}
+                      </CTableBody>
+                    </CTable>
+                  </CCardBody>
+                </CCard>
+              </CCol>
+            </CRow>
+          )}
         </>
       )}
     </>

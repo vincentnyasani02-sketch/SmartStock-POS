@@ -32,6 +32,12 @@ class SaleSerializer(serializers.ModelSerializer):
     cashier_name = serializers.CharField(source='user.username', read_only=True)
     customer_name = serializers.CharField(source='customer.name', read_only=True, default='')
     mpesa_receipt = serializers.SerializerMethodField()
+    client_reference = serializers.CharField(
+        max_length=64,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+    )
 
     class Meta:
         model = Sale

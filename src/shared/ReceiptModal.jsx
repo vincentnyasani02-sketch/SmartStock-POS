@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import { useSelector } from 'react-redux'
 import {
+  CAlert,
   CButton,
+  CFormInput,
   CModal,
   CModalBody,
   CModalFooter,
@@ -13,11 +16,32 @@ import {
   CTableHeaderCell,
   CTableRow,
 } from '@coreui/react'
+import api, { getApiError } from '../services/api'
 
 const ReceiptModal = ({ sale, visible, onClose }) => {
   const store = useSelector((state) => state.storeSettings) || {}
+  const [emailTo, setEmailTo] = useState('')
+  const [emailStatus, setEmailStatus] = useState('')
+  const [emailError, setEmailError] = useState('')
+  const [sending, setSending] = useState(false)
 
   if (!sale) return null
+
+  const handleEmailReceipt = async () => {
+    setSending(true)
+    setEmailStatus('')
+    setEmailError('')
+    try {
+      const { data } = await api.post(`/sales/${sale.id}/email-receipt/`, {
+        email: emailTo || undefined,
+      })
+      setEmailStatus(data.detail || 'Receipt emailed.')
+    } catch (err) {
+      setEmailError(getApiError(err))
+    } finally {
+      setSending(false)
+    }
+  }
 
   return (
     <CModal visible={visible} onClose={onClose} size="md">
@@ -96,17 +120,48 @@ const ReceiptModal = ({ sale, visible, onClose }) => {
           <span>Total Paid</span>
           <span>KES {Number(sale.total).toFixed(2)}</span>
         </div>
-        <div className="text-center small text-body-secondary mt-3">
+        <div className="text-center mt-3 pt-2 border-top">
+          <img
+            src={`https://api.qrserver.com/v1/create-qr-code/?size=96x96&data=${encodeURIComponent(
+              `${window.location.origin}/#/verify/${sale.receipt_number}`,
+            )}`}
+            alt={`QR verification for ${sale.receipt_number}`}
+            width={96}
+            height={96}
+            className="bg-white p-1 rounded"
+          />
+          <div className="small text-body-secondary mt-1">
+            Verify: <code>{sale.receipt_number}</code>
+          </div>
+        </div>
+        <div className="text-center small text-body-secondary mt-2">
           {store.receipt_footer || 'Thank you for shopping with us!'}
         </div>
+        {emailStatus && <CAlert color="success" className="mt-2 mb-0 py-2 small">{emailStatus}</CAlert>}
+        {emailError && <CAlert color="danger" className="mt-2 mb-0 py-2 small">{emailError}</CAlert>}
       </CModalBody>
-      <CModalFooter>
-        <CButton color="secondary" variant="outline" onClick={onClose}>
-          Close
-        </CButton>
-        <CButton color="primary" onClick={() => window.print()}>
-          Print Receipt
-        </CButton>
+      <CModalFooter className="d-flex flex-wrap justify-content-between gap-2">
+        <div className="d-flex gap-1">
+          <CFormInput
+            size="sm"
+            type="email"
+            placeholder="Email receipt to..."
+            value={emailTo}
+            onChange={(e) => setEmailTo(e.target.value)}
+            style={{ maxWidth: 190 }}
+          />
+          <CButton size="sm" color="info" variant="outline" onClick={handleEmailReceipt} disabled={sending}>
+            {sending ? 'Sending...' : 'Email'}
+          </CButton>
+        </div>
+        <div className="d-flex gap-2">
+          <CButton color="secondary" variant="outline" onClick={onClose}>
+            Close
+          </CButton>
+          <CButton color="primary" onClick={() => window.print()}>
+            Print Receipt
+          </CButton>
+        </div>
       </CModalFooter>
     </CModal>
   )

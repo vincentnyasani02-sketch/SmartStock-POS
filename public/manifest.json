@@ -1,10 +1,8 @@
 {
   "short_name": "SmartStock",
-  "name": "SmartStock POS",
-  "description": "Inventory, sales, reports, and M-Pesa management",
-  "icons": [],
-  "start_url": ".",
+  "name": "SmartStock POS — Smart Business. Smarter Inventory.",
+  "start_url": "/",
   "display": "standalone",
-  "theme_color": "#321fdb",
-  "background_color": "#ffffff"
+  "theme_color": "#1d2230",
+  "background_color": "#131722"
 }

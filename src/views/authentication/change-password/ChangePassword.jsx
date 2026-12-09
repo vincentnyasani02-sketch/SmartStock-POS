@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useParams } from 'react-router-dom'
 import {
   CAlert,
   CButton,
@@ -14,6 +15,7 @@ import {
 import api, { getApiError } from '../../../services/api'
 
 const ChangePassword = () => {
+  const { uidb64, token } = useParams()
   const [form, setForm] = useState({
     old_password: '',
     new_password: '',
@@ -29,7 +31,9 @@ const ChangePassword = () => {
     setMessage('')
     setLoading(true)
     try {
-      const { data } = await api.post('/accounts/change-password/', form)
+      const { data } = uidb64 && token
+        ? await api.post('/accounts/password-reset-confirm/', { uidb64, token, new_password: form.new_password, confirm_password: form.confirm_password })
+        : await api.post('/accounts/change-password/', form)
       setMessage(data.detail)
       setForm({ old_password: '', new_password: '', confirm_password: '' })
     } catch (requestError) {
@@ -52,17 +56,19 @@ const ChangePassword = () => {
                   <h1>Change password</h1>
                   {message && <CAlert color="success">{message}</CAlert>}
                   {error && <CAlert color="danger">{error}</CAlert>}
-                  <div className="mb-3">
-                    <CFormLabel htmlFor="old-password">Current password</CFormLabel>
-                    <CFormInput
-                      id="old-password"
-                      name="old_password"
-                      type="password"
-                      value={form.old_password}
-                      onChange={update}
-                      required
-                    />
-                  </div>
+                  {!uidb64 && (
+                    <div className="mb-3">
+                      <CFormLabel htmlFor="old-password">Current password</CFormLabel>
+                      <CFormInput
+                        id="old-password"
+                        name="old_password"
+                        type="password"
+                        value={form.old_password}
+                        onChange={update}
+                        required
+                      />
+                    </div>
+                  )}
                   <div className="mb-3">
                     <CFormLabel htmlFor="new-password">New password</CFormLabel>
                     <CFormInput

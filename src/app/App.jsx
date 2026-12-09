@@ -86,6 +86,7 @@ const App = () => {
           <Route exact path="/authentication/check-email" name="Check Email Page" element={<CheckEmail />} />
           <Route exact path="/authentication/reset-password" name="Reset Password Page" element={<ResetPassword />} />
           <Route exact path="/authentication/change-password" name="Change Password Page" element={<ChangePassword />} />
+          <Route exact path="/authentication/change-password/:uidb64/:token" name="Reset Password Page" element={<ChangePassword />} />
           <Route exact path="/authentication/password-changed" name="Password Changed Page" element={<PasswordChanged />} />
           <Route exact path="/error-pages/404" name="Page 404" element={<Page404 />} />
           <Route exact path="/error-pages/500" name="Page 500" element={<Page500 />} />
