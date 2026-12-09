@@ -1,8 +1,11 @@
+from django.shortcuts import get_object_or_404, render
 from rest_framework import filters, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
+from accounts.models import StoreSettings
 from accounts.permissions import is_admin_user, record_audit
 from .models import Customer, Sale
 from .serializers import CustomerSerializer, SaleSerializer
@@ -62,3 +65,38 @@ class SaleViewSet(viewsets.ModelViewSet):
             {'receipt_number': sale.receipt_number, 'payment_method': sale.payment_method, 'status': sale.status},
             self.request,
         )
+
+    @action(detail=True, methods=['get'], url_path='receipt-html')
+    def receipt_html(self, request, pk=None):
+        sale = self.get_object()
+        mpesa_payment = sale.mpesa_payments.filter(status__in=['success', 'completed']).first()
+        return render(
+            request,
+            'receipts/receipt.html',
+            {
+                'sale': sale,
+                'store': StoreSettings.get_solo(),
+                'mpesa_receipt': mpesa_payment.mpesa_receipt_number if mpesa_payment else '',
+            },
+        )
+
+
+class VerifyReceiptView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, receipt_number):
+        sale = get_object_or_404(
+            Sale.objects.select_related('user', 'customer').prefetch_related('mpesa_payments'),
+            receipt_number=receipt_number,
+        )
+        mpesa_payment = sale.mpesa_payments.filter(status__in=['success', 'completed']).first()
+        return Response({
+            'valid': sale.status == Sale.Status.COMPLETED,
+            'receipt_number': sale.receipt_number,
+            'status': sale.status,
+            'payment_method': sale.payment_method,
+            'mpesa_receipt': mpesa_payment.mpesa_receipt_number if mpesa_payment else '',
+            'total': sale.total,
+            'cashier': sale.user.username,
+            'created_at': sale.created_at,
+        })

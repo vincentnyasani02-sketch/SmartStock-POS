@@ -6,6 +6,7 @@ from .models import MpesaPayment
 class MpesaPaymentSerializer(serializers.ModelSerializer):
     sale_receipt = serializers.CharField(source='sale.receipt_number', read_only=True)
     sale_status = serializers.CharField(source='sale.status', read_only=True)
+    sale_total = serializers.DecimalField(source='sale.total', max_digits=12, decimal_places=2, read_only=True)
 
     class Meta:
         model = MpesaPayment
@@ -14,6 +15,7 @@ class MpesaPaymentSerializer(serializers.ModelSerializer):
             'sale',
             'sale_receipt',
             'sale_status',
+            'sale_total',
             'transaction_reference',
             'phone_number',
             'amount',
@@ -24,6 +26,8 @@ class MpesaPaymentSerializer(serializers.ModelSerializer):
             'status',
             'result_code',
             'result_description',
+            'reconciled',
+            'reconciled_at',
             'created_at',
             'updated_at',
         ]

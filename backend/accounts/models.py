@@ -80,3 +80,30 @@ class AuditLog(models.Model):
 
     def __str__(self):
         return f'{self.action} by {self.user or "system"} @ {self.created_at}'
+
+
+class Notification(models.Model):
+    class Category(models.TextChoices):
+        LOW_STOCK = 'LOW_STOCK', 'Low Stock'
+        PAYMENT_ALERT = 'PAYMENT_ALERT', 'Payment Alert'
+        SYSTEM = 'SYSTEM', 'System'
+
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='notifications',
+    )
+    category = models.CharField(max_length=20, choices=Category.choices, default=Category.SYSTEM)
+    title = models.CharField(max_length=150)
+    message = models.TextField()
+    is_read = models.BooleanField(default=False, db_index=True)
+    whatsapp_status = models.CharField(max_length=30, default='not_sent')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'[{self.category}] {self.title}'

@@ -1,6 +1,8 @@
 from django.db import transaction
 from rest_framework import serializers
 
+from accounts.models import Notification
+from accounts.notifications import create_notification
 from inventory.models import Product, StockMovement
 from .models import Sale
 
@@ -30,15 +32,26 @@ def finalize_sale_and_deduct_stock(sale_id):
             raise serializers.ValidationError(
                 {'items': f'Insufficient stock for {product.name}. Available: {product.stock_quantity}'}
             )
-        product.stock_quantity -= item.quantity
+        prev_qty = product.stock_quantity
+        new_qty = prev_qty - item.quantity
+        product.stock_quantity = new_qty
         product.save(update_fields=['stock_quantity', 'updated_at'])
         StockMovement.objects.create(
             product=product,
+            user=sale.user,
             movement_type=StockMovement.MovementType.SALE,
             quantity=-item.quantity,
+            previous_quantity=prev_qty,
+            new_quantity=new_qty,
             reference=sale.receipt_number,
             note=f'Sale {sale.receipt_number} ({sale.payment_method})',
         )
+        if new_qty <= product.reorder_level:
+            create_notification(
+                category=Notification.Category.LOW_STOCK,
+                title=f'Low Stock: {product.name}',
+                message=f'{product.name} ({product.sku}) has {new_qty} units left (min: {product.reorder_level}).',
+            )
 
     sale.stock_deducted = True
     sale.status = Sale.Status.COMPLETED

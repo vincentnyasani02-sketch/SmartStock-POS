@@ -5,11 +5,13 @@ from decimal import Decimal
 from django.db.models import Count, DecimalField, ExpressionWrapper, F, Sum
 from django.db.models.functions import TruncDate, TruncMonth, TruncWeek
 from django.http import HttpResponse
+from django.shortcuts import render
 from django.utils import timezone
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.models import StoreSettings
 from accounts.permissions import is_admin_user
 from inventory.models import Product
 from payments.models import MpesaPayment
@@ -293,3 +295,114 @@ class ExportSalesCsvView(APIView):
                 f'{sale.total:.2f}',
             ])
         return response
+
+
+class PrintableReportView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        sales = _scoped_sales(request.user, 'completed').select_related('user', 'customer')[:50]
+        total_revenue = _scoped_sales(request.user, 'completed').aggregate(total=Sum('total'))['total'] or Decimal('0.00')
+        low_stock_products = Product.objects.filter(is_active=True, stock_quantity__lte=F('reorder_level'))
+        return render(
+            request,
+            'reports/sales_report.html',
+            {
+                'store': StoreSettings.get_solo(),
+                'sales': sales,
+                'total_revenue': total_revenue,
+                'low_stock_products': low_stock_products,
+                'generated_at': timezone.now(),
+            },
+        )
+
+
+class BusinessIntelligenceView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        sales = _scoped_sales(request.user, 'completed').prefetch_related('items__product')
+        total_revenue = sum((s.total for s in sales), Decimal('0.00'))
+        total_cogs = sum(
+            (item.product.cost_price * item.quantity for s in sales for item in s.items.all()),
+            Decimal('0.00'),
+        )
+        gross_profit = total_revenue - total_cogs
+        margin_pct = round(float(gross_profit / total_revenue * 100), 2) if total_revenue > 0 else 0.0
+
+        since_30 = timezone.now() - timedelta(days=30)
+        recent_sales = _scoped_sales(request.user, 'completed').filter(created_at__gte=since_30)
+        sold_map = {
+            row['product_id']: int(row['qty'] or 0)
+            for row in SaleItem.objects.filter(sale__in=recent_sales)
+            .values('product_id')
+            .annotate(qty=Sum('quantity'))
+        }
+
+        active_products = Product.objects.filter(is_active=True).select_related('category', 'supplier')
+        slow_moving = []
+        replenishment = []
+
+        for p in active_products:
+            sold_30 = sold_map.get(p.id, 0)
+            avg_daily = sold_30 / 30.0
+            days_left = round(p.stock_quantity / avg_daily, 1) if avg_daily > 0 else None
+
+            if sold_30 <= 2:
+                slow_moving.append({
+                    'id': p.id,
+                    'name': p.name,
+                    'sku': p.sku,
+                    'stock_quantity': p.stock_quantity,
+                    'sold_30_days': sold_30,
+                })
+
+            if p.stock_quantity <= p.reorder_level or (days_left is not None and days_left <= 14):
+                suggested_order = max(p.reorder_level * 2 - p.stock_quantity, int(round(avg_daily * 14)) - p.stock_quantity, 5)
+                replenishment.append({
+                    'id': p.id,
+                    'name': p.name,
+                    'sku': p.sku,
+                    'supplier': p.supplier.name if p.supplier else 'Unassigned',
+                    'current_stock': p.stock_quantity,
+                    'reorder_level': p.reorder_level,
+                    'sold_30_days': sold_30,
+                    'days_of_stock_left': days_left,
+                    'recommended_order_qty': max(1, suggested_order),
+                })
+
+        return Response({
+            'revenue': total_revenue,
+            'cogs': total_cogs,
+            'gross_profit': gross_profit,
+            'gross_margin_pct': margin_pct,
+            'slow_moving_products': slow_moving[:10],
+            'replenishment_recommendations': replenishment[:15],
+        })
+
+
+class CashierPerformanceView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        sales = _scoped_sales(request.user, 'completed')
+        rows = (
+            sales.values('user_id', 'user__username')
+            .annotate(
+                sales_count=Count('id'),
+                total_revenue=Sum('total'),
+            )
+            .order_by('-total_revenue')
+        )
+        data = []
+        for r in rows:
+            count = r['sales_count'] or 0
+            rev = r['total_revenue'] or Decimal('0.00')
+            data.append({
+                'user_id': r['user_id'],
+                'username': r['user__username'],
+                'sales_count': count,
+                'total_revenue': rev,
+                'average_sale': round(rev / count, 2) if count else Decimal('0.00'),
+            })
+        return Response(data)

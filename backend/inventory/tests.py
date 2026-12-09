@@ -50,3 +50,29 @@ class InventoryTests(APITestCase):
         low_res = self.client.get('/api/inventory/products/?low_stock=true')
         self.assertEqual(low_res.status_code, status.HTTP_200_OK)
         self.assertEqual(low_res.data['count'], 1)
+
+    def test_stock_adjustment_and_purchase_order_receive(self):
+        self.client.force_authenticate(user=self.admin)
+        adj = self.client.post(
+            f'/api/inventory/products/{self.prod.id}/adjust-stock/',
+            {'quantity': 5, 'movement_type': 'adjustment', 'note': 'Count correction'},
+            format='json',
+        )
+        self.assertEqual(adj.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(adj.data['previous_quantity'], 3)
+        self.assertEqual(adj.data['new_quantity'], 8)
+
+        sup = self.client.post('/api/inventory/suppliers/', {'name': 'Test Supplier', 'phone': '254700112233'})
+        self.assertEqual(sup.status_code, status.HTTP_201_CREATED)
+
+        po = self.client.post(
+            '/api/inventory/purchase-orders/',
+            {'supplier': sup.data['id'], 'items': [{'product': self.prod.id, 'quantity': 10, 'unit_cost': '40.00'}]},
+            format='json',
+        )
+        self.assertEqual(po.status_code, status.HTTP_201_CREATED)
+        rec = self.client.post(f"/api/inventory/purchase-orders/{po.data['id']}/receive/")
+        self.assertEqual(rec.status_code, status.HTTP_200_OK)
+        self.assertEqual(rec.data['status'], 'received')
+        self.prod.refresh_from_db()
+        self.assertEqual(self.prod.stock_quantity, 18)

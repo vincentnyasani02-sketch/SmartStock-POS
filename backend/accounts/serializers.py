@@ -2,10 +2,28 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
-from .models import AuditLog, StoreSettings, UserProfile
+from .models import AuditLog, Notification, StoreSettings, UserProfile
 from .permissions import get_user_role
 
 User = get_user_model()
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    old_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True)
+    confirm_password = serializers.CharField(write_only=True)
+
+    def validate(self, attrs):
+        if attrs['new_password'] != attrs['confirm_password']:
+            raise serializers.ValidationError({'confirm_password': 'Passwords do not match.'})
+        validate_password(attrs['new_password'], self.context['request'].user)
+        if not self.context['request'].user.check_password(attrs['old_password']):
+            raise serializers.ValidationError({'old_password': 'Current password is incorrect.'})
+        return attrs
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -149,3 +167,10 @@ class AuditLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = AuditLog
         fields = ['id', 'username', 'action', 'resource', 'details', 'ip_address', 'created_at']
+
+
+class NotificationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Notification
+        fields = ['id', 'category', 'title', 'message', 'is_read', 'whatsapp_status', 'created_at']
+        read_only_fields = ['category', 'title', 'message', 'whatsapp_status', 'created_at']

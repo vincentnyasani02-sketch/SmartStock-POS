@@ -1,5 +1,8 @@
 from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import PasswordResetForm
+from django.db.models import Q
 from rest_framework import status, viewsets
+from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -7,10 +10,14 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .models import AuditLog, StoreSettings
-from .permissions import IsAdminOrReadOnly, IsAdminRole, record_audit
+from .models import AuditLog, Notification, StoreSettings
+from .notifications import send_whatsapp_message
+from .permissions import IsAdminOrReadOnly, IsAdminRole, is_admin_user, record_audit
 from .serializers import (
     AuditLogSerializer,
+    ChangePasswordSerializer,
+    NotificationSerializer,
+    PasswordResetRequestSerializer,
     RegisterSerializer,
     StoreSettingsSerializer,
     UserManageSerializer,
@@ -109,3 +116,71 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = AuditLog.objects.select_related('user').all()
     serializer_class = AuditLogSerializer
     permission_classes = [IsAdminRole]
+
+
+class NotificationViewSet(viewsets.ModelViewSet):
+    queryset = Notification.objects.all()
+    serializer_class = NotificationSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ['get', 'post', 'patch', 'head', 'options']
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if is_admin_user(self.request.user):
+            return qs.filter(Q(recipient=self.request.user) | Q(recipient__isnull=True))
+        return qs.filter(recipient=self.request.user)
+
+    @action(detail=True, methods=['post'], url_path='mark-read')
+    def mark_read(self, request, pk=None):
+        notif = self.get_object()
+        notif.is_read = True
+        notif.save(update_fields=['is_read'])
+        return Response(NotificationSerializer(notif).data)
+
+    @action(detail=False, methods=['post'], url_path='mark-all-read')
+    def mark_all_read(self, request):
+        self.get_queryset().filter(is_read=False).update(is_read=True)
+        return Response({'detail': 'All notifications marked as read.'})
+
+    @action(detail=False, methods=['post'], url_path='send-whatsapp')
+    def send_whatsapp(self, request):
+        if not is_admin_user(request.user):
+            return Response({'detail': 'Admin privileges required.'}, status=status.HTTP_403_FORBIDDEN)
+        phone = str(request.data.get('phone', '')).strip()
+        message = str(request.data.get('message', '')).strip()
+        if not phone or not message:
+            return Response({'detail': 'Phone and message are required.'}, status=status.HTTP_400_BAD_REQUEST)
+        result = send_whatsapp_message(phone, message)
+        return Response({'status': result})
+
+    @action(detail=False, methods=['post'], url_path='password-reset')
+    def password_reset(self, request):
+        form = PasswordResetForm(data=request.data)
+        if form.is_valid():
+            form.save(request=request, use_https=request.is_secure())
+            return Response({'detail': 'Password reset e-mail has been sent.'})
+        return Response(form.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class ChangePasswordView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = ChangePasswordSerializer(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        request.user.set_password(serializer.validated_data['new_password'])
+        request.user.save(update_fields=['password'])
+        record_audit(request.user, 'PASSWORD_CHANGE', f'user:{request.user.id}', request=request)
+        return Response({'detail': 'Password changed successfully.'})
+
+
+class PasswordResetRequestView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        form = PasswordResetForm({'email': serializer.validated_data['email']})
+        if form.is_valid():
+            form.save(request=request, use_https=request.is_secure())
+        return Response({'detail': 'If the email exists, password reset instructions have been sent.'})

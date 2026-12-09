@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useDispatch } from 'react-redux'
 import {
   CAlert,
@@ -88,6 +88,17 @@ const Login = () => {
                       </CButton>
                     </CCol>
                   </CForm>
+                  <div className="text-center">
+                    <Link to="/authentication/reset-password">Forgot password?</Link>
+                  </div>
+                  <div className="text-center">
+                    <small className="text-body-secondary">
+                      Don't have an account?{' '}
+                      <Link to="/register" className="text-decoration-none">
+                        Sign up
+                      </Link>
+                    </small>
+                  </div>
                 </CCardBody>
               </CCard>
             </div>

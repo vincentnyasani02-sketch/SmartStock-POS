@@ -30,6 +30,7 @@ class Sale(models.Model):
         CANCELLED = 'cancelled', 'Cancelled'
 
     receipt_number = models.CharField(max_length=30, unique=True, editable=False)
+    client_reference = models.CharField(max_length=64, unique=True, null=True, blank=True)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='sales')
     customer = models.ForeignKey(Customer, on_delete=models.SET_NULL, related_name='sales', null=True, blank=True)
     payment_method = models.CharField(max_length=10, choices=PaymentMethod.choices, default=PaymentMethod.CASH)

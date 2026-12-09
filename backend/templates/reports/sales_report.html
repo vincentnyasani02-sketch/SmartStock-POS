@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Sales Report | {{ store.business_name }}{% endblock %}
+
+{% block content %}
+<div class="ss-card p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h1 class="h4 fw-bold mb-0">{{ store.business_name }} — Sales &amp; Inventory Report</h1>
+      <small class="text-secondary">Generated on {{ generated_at|date:"Y-m-d H:i" }}</small>
+    </div>
+    <button class="btn btn-primary btn-sm no-print" onclick="window.print()">Print Report</button>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="p-3 border border-secondary-subtle rounded">
+        <div class="small text-secondary">Total Completed Revenue</div>
+        <div class="fs-4 fw-bold">{{ store.currency }} {{ total_revenue|floatformat:2 }}</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="p-3 border border-secondary-subtle rounded">
+        <div class="small text-secondary">Completed Transactions</div>
+        <div class="fs-4 fw-bold">{{ sales|length }}</div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="p-3 border border-secondary-subtle rounded">
+        <div class="small text-secondary">Low Stock Products</div>
+        <div class="fs-4 fw-bold">{{ low_stock_products|length }}</div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="h6 fw-semibold">Recent Completed Sales</h2>
+  <div class="table-responsive mb-4">
+    <table class="table table-sm table-bordered align-middle">
+      <thead>
+        <tr>
+          <th>Receipt</th>
+          <th>Date</th>
+          <th>Cashier</th>
+          <th>Method</th>
+          <th class="text-end">Total ({{ store.currency }})</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sale in sales %}
+        <tr>
+          <td>{{ sale.receipt_number }}</td>
+          <td>{{ sale.created_at|date:"Y-m-d H:i" }}</td>
+          <td>{{ sale.user.username }}</td>
+          <td class="text-uppercase">{{ sale.payment_method }}</td>
+          <td class="text-end">{{ sale.total|floatformat:2 }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-secondary">No completed sales recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="h6 fw-semibold">Low Stock Inventory</h2>
+  <div class="table-responsive">
+    <table class="table table-sm table-bordered align-middle mb-0">
+      <thead>
+        <tr>
+          <th>SKU</th>
+          <th>Product</th>
+          <th class="text-end">Available</th>
+          <th class="text-end">Min Level</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in low_stock_products %}
+        <tr>
+          <td>{{ p.sku }}</td>
+          <td>{{ p.name }}</td>
+          <td class="text-end">{{ p.stock_quantity }}</td>
+          <td class="text-end">{{ p.reorder_level }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="text-center text-secondary">All products are well stocked.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

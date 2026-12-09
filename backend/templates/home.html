@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}SmartStock POS | Backend Portal{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <div class="col-12">
+    <div class="ss-card p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <span class="badge ss-badge-accent mb-2">Django REST API Online</span>
+        <h1 class="h3 fw-bold mb-1">{{ store.business_name }}</h1>
+        <p class="text-secondary mb-0">{{ store.tagline }} — Backend &amp; Daraja M-Pesa Gateway</p>
+      </div>
+      <div class="text-end">
+        <div class="small text-secondary">Daraja Environment</div>
+        <span class="badge bg-info text-dark text-uppercase">{{ daraja_env }}</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-lg-3">
+    <div class="ss-card p-3">
+      <div class="small text-secondary text-uppercase">Active Products</div>
+      <div class="fs-3 fw-bold">{{ product_count }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="ss-card p-3">
+      <div class="small text-secondary text-uppercase">Completed Sales</div>
+      <div class="fs-3 fw-bold">{{ sale_count }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="ss-card p-3">
+      <div class="small text-secondary text-uppercase">M-Pesa Transactions</div>
+      <div class="fs-3 fw-bold">{{ payment_count }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="ss-card p-3">
+      <div class="small text-secondary text-uppercase">Registered Customers</div>
+      <div class="fs-3 fw-bold">{{ customer_count }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="ss-card p-4">
+  <h2 class="h5 fw-semibold mb-3">REST API Endpoints</h2>
+  <div class="table-responsive">
+    <table class="table table-dark table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Module</th>
+          <th>Endpoint</th>
+          <th>Purpose</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Authentication</td><td><code>/api/accounts/login/</code></td><td>JWT Token Login</td></tr>
+        <tr><td>Inventory</td><td><code>/api/inventory/products/</code></td><td>Product &amp; Stock CRUD</td></tr>
+        <tr><td>Categories</td><td><code>/api/inventory/categories/</code></td><td>Category Management</td></tr>
+        <tr><td>Sales</td><td><code>/api/sales/</code></td><td>POS Sales &amp; Receipts</td></tr>
+        <tr><td>Customers</td><td><code>/api/sales/customers/</code></td><td>Customer Directory &amp; History</td></tr>
+        <tr><td>M-Pesa Daraja</td><td><code>/api/payments/stk-push/</code></td><td>STK Push &amp; Callback Verification</td></tr>
+        <tr><td>Reports</td><td><code>/api/reports/dashboard/</code></td><td>Analytics, Charts &amp; CSV Export</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

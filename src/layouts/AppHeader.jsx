@@ -20,6 +20,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useSelector, useDispatch } from 'react-redux'
 import {
   CBadge,
@@ -53,7 +54,7 @@ import {
   cilMoon,
   cilSun,
 } from '@coreui/icons'
-
+import navigation from '../app/navigation'
 import AppBreadcrumb from '../shared/AppBreadcrumb'
 import { AppHeaderDropdown } from './header/index'
 
@@ -70,8 +71,10 @@ import { AppHeaderDropdown } from './header/index'
  */
 const AppHeader = () => {
   const headerRef = useRef()
+  const navigate = useNavigate()
   const { colorMode, setColorMode } = useColorModes('smartstock-theme')
   const [searchVisible, setSearchVisible] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
 
   const dispatch = useDispatch()
   const sidebarShow = useSelector((state) => state.sidebarShow)
@@ -85,6 +88,11 @@ const AppHeader = () => {
     document.addEventListener('scroll', handleScroll)
     return () => document.removeEventListener('scroll', handleScroll)
   }, [])
+
+  const searchResults = navigation.filter((item) => {
+    if (!item.to || typeof item.name !== 'string') return false
+    return item.name.toLowerCase().includes(searchQuery.toLowerCase())
+  })
 
   return (
     <CHeader position="sticky" className="mb-4 p-0" ref={headerRef}>
@@ -108,58 +116,53 @@ const AppHeader = () => {
         >
           <CModalHeader>
             <CModalTitle id="app-header-search-modal-title" className="w-100">
-              <CFormInput type="search" placeholder="Search" aria-label="Search" />
+              <CFormInput
+                type="search"
+                placeholder="Search"
+                aria-label="Search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
             </CModalTitle>
           </CModalHeader>
           <CModalBody>
-            <p className="text-body-secondary small mb-2">Recent searches</p>
+            <p className="text-body-secondary small mb-2">SmartStock pages</p>
             <CListGroup flush>
-              <CListGroupItem
-                as="button"
-                type="button"
-                className="d-flex justify-content-between align-items-center"
-              >
-                CoreUI components overview
-                <CBadge color="secondary" shape="rounded-pill">
-                  Open
-                </CBadge>
-              </CListGroupItem>
-              <CListGroupItem
-                as="button"
-                type="button"
-                className="d-flex justify-content-between align-items-center"
-              >
-                Modal dialog examples
-                <CBadge color="secondary" shape="rounded-pill">
-                  Open
-                </CBadge>
-              </CListGroupItem>
-              <CListGroupItem
-                as="button"
-                type="button"
-                className="d-flex justify-content-between align-items-center"
-              >
-                Sidebar navigation customization
-                <CBadge color="secondary" shape="rounded-pill">
-                  Open
-                </CBadge>
-              </CListGroupItem>
+              {searchResults.map((item) => (
+                <CListGroupItem
+                  key={item.to}
+                  as="button"
+                  type="button"
+                  className="d-flex justify-content-between align-items-center"
+                  onClick={() => {
+                    navigate(item.to)
+                    setSearchVisible(false)
+                    setSearchQuery('')
+                  }}
+                >
+                  {item.name}
+                  <CBadge color="secondary" shape="rounded-pill">Open</CBadge>
+                </CListGroupItem>
+              ))}
+              {!searchResults.length && (
+                <CListGroupItem className="text-body-secondary">No matching page found.</CListGroupItem>
+              )}
             </CListGroup>
           </CModalBody>
         </CModal>
         <CHeaderNav className="ms-auto">
           <CNavItem>
-            <CNavLink href="#">
+            <CNavLink as="button" type="button" onClick={() => navigate('/payments')} aria-label="Payments">
               <CIcon icon={cilBell} size="lg" />
             </CNavLink>
           </CNavItem>
           <CNavItem>
-            <CNavLink href="#">
+            <CNavLink as="button" type="button" onClick={() => navigate('/sales')} aria-label="Sales">
               <CIcon icon={cilList} size="lg" />
             </CNavLink>
           </CNavItem>
           <CNavItem>
-            <CNavLink href="#">
+            <CNavLink as="button" type="button" onClick={() => navigate('/customers')} aria-label="Customers">
               <CIcon icon={cilEnvelopeOpen} size="lg" />
             </CNavLink>
           </CNavItem>

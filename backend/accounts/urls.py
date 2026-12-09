@@ -4,8 +4,11 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from .views import (
     AuditLogViewSet,
+    ChangePasswordView,
     LoginView,
     LogoutView,
+    NotificationViewSet,
+    PasswordResetRequestView,
     ProfileView,
     RegisterView,
     StoreSettingsView,
@@ -15,6 +18,7 @@ from .views import (
 router = DefaultRouter()
 router.register('users', UserViewSet, basename='user')
 router.register('audit-logs', AuditLogViewSet, basename='audit-log')
+router.register('notifications', NotificationViewSet, basename='notification')
 
 urlpatterns = [
     path('register/', RegisterView.as_view(), name='register'),
@@ -22,6 +26,8 @@ urlpatterns = [
     path('logout/', LogoutView.as_view(), name='logout'),
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('profile/', ProfileView.as_view(), name='profile'),
+    path('change-password/', ChangePasswordView.as_view(), name='change_password'),
+    path('password-reset/', PasswordResetRequestView.as_view(), name='password_reset_request'),
     path('settings/', StoreSettingsView.as_view(), name='store_settings'),
     path('', include(router.urls)),
 ]

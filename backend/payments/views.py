@@ -7,7 +7,9 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.permissions import is_admin_user, record_audit
+from accounts.models import Notification
+from accounts.notifications import create_notification
+from accounts.permissions import IsAdminRole, is_admin_user, record_audit
 from sales.models import Sale
 from sales.services import finalize_sale_and_deduct_stock
 from .daraja import DarajaClient, DarajaError, map_result_code_to_status, normalize_kenyan_phone
@@ -157,6 +159,52 @@ class MpesaPaymentViewSet(viewsets.ReadOnlyModelViewSet):
 
         return Response(MpesaPaymentSerializer(payment).data)
 
+    @action(detail=False, methods=['post'], url_path='reconcile', permission_classes=[IsAdminRole])
+    @transaction.atomic
+    def reconcile(self, request):
+        """
+        Automatically reconcile M-Pesa SUCCESS payments whose amount matches sale.total
+        and sale is completed; return summary of matched vs unmatched transactions.
+        """
+        now = timezone.now()
+        candidates = MpesaPayment.objects.select_for_update().select_related('sale').filter(
+            status=MpesaPayment.Status.SUCCESS,
+            reconciled=False,
+        )
+        reconciled_count = 0
+        discrepancies = []
+
+        for p in candidates:
+            if p.sale.status == Sale.Status.COMPLETED and p.amount == p.sale.total and p.mpesa_receipt_number:
+                p.reconciled = True
+                p.reconciled_at = now
+                p.reconciled_by = request.user
+                p.save(update_fields=['reconciled', 'reconciled_at', 'reconciled_by', 'updated_at'])
+                reconciled_count += 1
+            else:
+                discrepancies.append({
+                    'id': p.id,
+                    'transaction_reference': p.transaction_reference,
+                    'sale_receipt': p.sale.receipt_number,
+                    'payment_amount': p.amount,
+                    'sale_total': p.sale.total,
+                    'sale_status': p.sale.status,
+                })
+
+        unmatched = MpesaPayment.objects.filter(reconciled=False).exclude(status=MpesaPayment.Status.SUCCESS).count()
+        record_audit(
+            request.user,
+            'MPESA_RECONCILE',
+            'payments',
+            {'reconciled_count': reconciled_count, 'discrepancies': len(discrepancies)},
+            request,
+        )
+        return Response({
+            'reconciled_count': reconciled_count,
+            'discrepancies': discrepancies,
+            'unmatched_non_success_count': unmatched,
+        })
+
 
 class MpesaCallbackView(APIView):
     permission_classes = [AllowAny]
@@ -236,6 +284,11 @@ class MpesaCallbackView(APIView):
                 f'payment:{payment.id}',
                 {'result_code': payment.result_code, 'desc': payment.result_description},
                 request,
+            )
+            create_notification(
+                category=Notification.Category.PAYMENT_ALERT,
+                title=f'M-Pesa Payment {payment.status.title()}',
+                message=f'Sale {payment.sale.receipt_number} ({payment.phone_number}, KES {payment.amount}) {payment.status}: {payment.result_description}',
             )
 
         return Response({'ResultCode': 0, 'ResultDesc': 'Accepted'})

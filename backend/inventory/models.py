@@ -1,3 +1,7 @@
+from decimal import Decimal
+import uuid
+
+from django.conf import settings
 from django.db import models
 
 
@@ -59,8 +63,58 @@ class StockMovement(models.Model):
         RETURNED = 'returned', 'Returned'
 
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='stock_movements')
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='stock_movements',
+    )
     movement_type = models.CharField(max_length=12, choices=MovementType.choices)
     quantity = models.IntegerField()
+    previous_quantity = models.IntegerField(default=0)
+    new_quantity = models.IntegerField(default=0)
     reference = models.CharField(max_length=100, blank=True)
     note = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+
+class PurchaseOrder(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = 'draft', 'Draft'
+        ORDERED = 'ordered', 'Ordered'
+        RECEIVED = 'received', 'Received'
+        CANCELLED = 'cancelled', 'Cancelled'
+
+    po_number = models.CharField(max_length=30, unique=True, editable=False)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name='purchase_orders')
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='purchase_orders',
+    )
+    status = models.CharField(max_length=15, choices=Status.choices, default=Status.ORDERED)
+    total_cost = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0.00'))
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    received_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def save(self, *args, **kwargs):
+        if not self.po_number:
+            self.po_number = f'PO-{uuid.uuid4().hex[:8].upper()}'
+        super().save(*args, **kwargs)
+
+
+class PurchaseOrderItem(models.Model):
+    purchase_order = models.ForeignKey(PurchaseOrder, on_delete=models.CASCADE, related_name='items')
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name='po_items')
+    quantity = models.PositiveIntegerField()
+    unit_cost = models.DecimalField(max_digits=12, decimal_places=2)
+    line_total = models.DecimalField(max_digits=12, decimal_places=2)

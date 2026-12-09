@@ -48,3 +48,20 @@ class ReportsTests(APITestCase):
         csv_res = self.client.get('/api/reports/export/csv/')
         self.assertEqual(csv_res.status_code, status.HTTP_200_OK)
         self.assertIn('text/csv', csv_res['Content-Type'])
+
+        home_res = self.client.get('/')
+        self.assertEqual(home_res.status_code, status.HTTP_200_OK)
+        self.assertContains(home_res, 'SmartStock POS')
+
+        print_res = self.client.get('/api/reports/print/')
+        self.assertEqual(print_res.status_code, status.HTTP_200_OK)
+        self.assertContains(print_res, 'Sales &amp; Inventory Report')
+
+        bi_res = self.client.get('/api/reports/business-intelligence/')
+        self.assertEqual(bi_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(float(bi_res.data['cogs']), 90.0)
+        self.assertEqual(float(bi_res.data['gross_profit']), 40.0)
+
+        perf_res = self.client.get('/api/reports/cashier-performance/')
+        self.assertEqual(perf_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(perf_res.data), 1)

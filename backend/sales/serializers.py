@@ -38,6 +38,7 @@ class SaleSerializer(serializers.ModelSerializer):
         fields = [
             'id',
             'receipt_number',
+            'client_reference',
             'user',
             'cashier_name',
             'customer',
@@ -61,6 +62,14 @@ class SaleSerializer(serializers.ModelSerializer):
             'stock_deducted',
             'created_at',
         ]
+        extra_kwargs = {
+            'client_reference': {
+                'required': False,
+                'allow_blank': True,
+                'allow_null': True,
+                'validators': [],
+            },
+        }
 
     def get_mpesa_receipt(self, obj):
         payment = obj.mpesa_payments.filter(status__in=['success', 'completed']).first()
@@ -68,6 +77,12 @@ class SaleSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def create(self, validated_data):
+        client_ref = validated_data.get('client_reference')
+        if client_ref:
+            existing = Sale.objects.filter(client_reference=client_ref).first()
+            if existing:
+                return existing
+
         item_data = validated_data.pop('items', [])
         if not item_data:
             raise serializers.ValidationError({'items': 'At least one item is required.'})

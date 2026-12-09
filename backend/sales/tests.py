@@ -58,3 +58,21 @@ class SalesWorkflowTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.product.refresh_from_db()
         self.assertEqual(self.product.stock_quantity, 10)
+
+    def test_offline_client_reference_prevents_duplicate_and_verify_receipt(self):
+        payload = {
+            'payment_method': 'cash',
+            'client_reference': 'offline-uuid-001',
+            'items': [{'product': self.product.id, 'quantity': 2}],
+        }
+        r1 = self.client.post('/api/sales/', payload, format='json')
+        r2 = self.client.post('/api/sales/', payload, format='json')
+        self.assertEqual(r1.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(r2.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(r1.data['id'], r2.data['id'])
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock_quantity, 8)
+
+        verify = self.client.get(f"/api/sales/verify/{r1.data['receipt_number']}/")
+        self.assertEqual(verify.status_code, status.HTTP_200_OK)
+        self.assertTrue(verify.data['valid'])

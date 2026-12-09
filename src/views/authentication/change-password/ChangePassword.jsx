@@ -1,5 +1,6 @@
-import React from 'react'
+import { useState } from 'react'
 import {
+  CAlert,
   CButton,
   CCard,
   CCardBody,
@@ -10,8 +11,36 @@ import {
   CFormLabel,
   CRow,
 } from '@coreui/react'
+import api, { getApiError } from '../../../services/api'
 
 const ChangePassword = () => {
+  const [form, setForm] = useState({
+    old_password: '',
+    new_password: '',
+    confirm_password: '',
+  })
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+    setError('')
+    setMessage('')
+    setLoading(true)
+    try {
+      const { data } = await api.post('/accounts/change-password/', form)
+      setMessage(data.detail)
+      setForm({ old_password: '', new_password: '', confirm_password: '' })
+    } catch (requestError) {
+      setError(getApiError(requestError))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const update = (event) => setForm({ ...form, [event.target.name]: event.target.value })
+
   return (
     <div className="bg-body-tertiary min-vh-100 d-flex flex-row align-items-center">
       <CContainer>
@@ -19,30 +48,46 @@ const ChangePassword = () => {
           <CCol md={6}>
             <CCard className="mx-4">
               <CCardBody className="p-4">
-                <CForm>
-                  <h1>Reset password</h1>
-                  <p className="text-body-secondary">Enter your new password and confirm it.</p>
+                <CForm onSubmit={handleSubmit}>
+                  <h1>Change password</h1>
+                  {message && <CAlert color="success">{message}</CAlert>}
+                  {error && <CAlert color="danger">{error}</CAlert>}
+                  <div className="mb-3">
+                    <CFormLabel htmlFor="old-password">Current password</CFormLabel>
+                    <CFormInput
+                      id="old-password"
+                      name="old_password"
+                      type="password"
+                      value={form.old_password}
+                      onChange={update}
+                      required
+                    />
+                  </div>
                   <div className="mb-3">
                     <CFormLabel htmlFor="new-password">New password</CFormLabel>
                     <CFormInput
                       id="new-password"
+                      name="new_password"
                       type="password"
-                      placeholder="Enter new password"
-                      autoComplete="new-password"
+                      value={form.new_password}
+                      onChange={update}
+                      required
                     />
                   </div>
                   <div className="mb-4">
                     <CFormLabel htmlFor="confirm-password">Confirm new password</CFormLabel>
                     <CFormInput
                       id="confirm-password"
+                      name="confirm_password"
                       type="password"
-                      placeholder="Re-enter new password"
-                      autoComplete="new-password"
+                      value={form.confirm_password}
+                      onChange={update}
+                      required
                     />
                   </div>
                   <div className="d-grid">
-                    <CButton color="primary" type="submit">
-                      Set new password
+                    <CButton color="primary" type="submit" disabled={loading}>
+                      {loading ? 'Saving...' : 'Set new password'}
                     </CButton>
                   </div>
                 </CForm>

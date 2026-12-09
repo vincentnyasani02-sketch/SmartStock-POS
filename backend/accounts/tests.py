@@ -55,3 +55,19 @@ class AccountsAuthTests(APITestCase):
 
         refresh_res = self.client.post(reverse('token_refresh'), {'refresh': login_res.data['refresh']})
         self.assertEqual(refresh_res.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_authenticated_user_can_change_password(self):
+        self.client.force_authenticate(user=self.cashier)
+        res = self.client.post('/api/accounts/change-password/', {
+            'old_password': 'Password@123',
+            'new_password': 'NewPassword@123',
+            'confirm_password': 'NewPassword@123',
+        })
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.cashier.refresh_from_db()
+        self.assertTrue(self.cashier.check_password('NewPassword@123'))
+
+    def test_password_reset_request_never_reveals_account_existence(self):
+        res = self.client.post('/api/accounts/password-reset/', {'email': 'does-not-exist@example.com'})
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn('If the email exists', res.data['detail'])
